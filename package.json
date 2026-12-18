@@ -1,0 +1,55 @@
+{
+  "name": "sayitapi-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for SayIt API text to speech: list 28 voices, generate MP3 or WAV speech, and check your character balance from Cursor, Claude Desktop and other MCP clients.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "sayitapi-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "server.json"
+  ],
+  "scripts": {
+    "build": "tsc && node scripts/add-shebang.mjs",
+    "start": "node dist/index.js",
+    "start:http": "node dist/http.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "text-to-speech",
+    "tts",
+    "sayitapi",
+    "speech",
+    "voice"
+  ],
+  "homepage": "https://sayitapi.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/will7am88/sayitapi-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/will7am88/sayitapi-mcp/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "mcpName": "io.github.will7am88/sayitapi-mcp",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "express": "^4.22.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
