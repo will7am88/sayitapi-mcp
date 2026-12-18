@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ApiError, NO_KEY_MESSAGE, SITE_URL, VERSION, apiRequest, downloadToFile } from "./api.js";
+import { ApiError, NO_KEY_MESSAGE, SITE_URL, VERSION, apiRequest, downloadToFile, redactSecrets } from "./api.js";
 import { LANGUAGES, LANGUAGE_CODES } from "./languages.js";
 import { DEFAULT_VOICE, VOICES, VOICE_IDS } from "./voices.js";
 
@@ -27,21 +27,23 @@ function fail(message: string): ToolResult {
 }
 
 function errorMessage(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
-  if (err instanceof Error) return err.message;
-  return String(err);
+  if (err instanceof ApiError) return redactSecrets(err.message);
+  if (err instanceof Error) return redactSecrets(err.message);
+  return redactSecrets(String(err));
 }
 
 const voiceField = z
   .string()
+  .max(64)
   .optional()
   .describe(`Voice name, for example "poppy", "arthur" or "isla". Defaults to "${DEFAULT_VOICE}". Call list_voices to see all 28.`);
 
 const speechShape = {
-  text: z.string().min(1).describe("The text to speak. Up to 1,000 characters on free keys and 10,000 on paid keys."),
+  text: z.string().min(1).max(10_000).describe("The text to speak. Up to 1,000 characters on free keys and 10,000 on paid keys."),
   voice_id: voiceField,
   language: z
     .string()
+    .max(16)
     .optional()
     .describe('Language code such as "en", "es" or "ja", or "auto" (the default). Any value other than auto translates the text into that language before speaking. Call list_languages for the full list.'),
   output_format: z.enum(["mp3", "wav"]).optional().describe('Audio format, "mp3" (default) or "wav".'),
@@ -110,8 +112,8 @@ export function createServer(opts: ServerOptions): McpServer {
         "List the 28 SayIt API text to speech voices with gender, accent, description and suggested uses. Needs no API key. Optional filters narrow the list.",
       inputSchema: {
         gender: z.enum(["Female", "Male"]).optional().describe("Only return voices of this gender."),
-        accent: z.string().optional().describe('Only return voices with this accent, for example "British", "Australian" or "Indian".'),
-        search: z.string().optional().describe("Only return voices whose name, description or suggested uses contain this text."),
+        accent: z.string().max(64).optional().describe('Only return voices with this accent, for example "British", "Australian" or "Indian".'),
+        search: z.string().max(100).optional().describe("Only return voices whose name, description or suggested uses contain this text."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -156,15 +158,23 @@ export function createServer(opts: ServerOptions): McpServer {
         ...speechShape,
         save_path: z
           .string()
+          .min(1)
+          .max(1024)
           .optional()
-          .describe("Optional absolute file path to save the audio to, for example /home/user/hello.mp3. Only works when running locally over stdio."),
+          .describe(
+            "Optional file name or path to save the audio to, ending in .mp3 or .wav, for example hello.mp3. Only works when running locally over stdio. Files are saved inside the output directory (SAYIT_OUTPUT_DIR, or ./sayit-output by default) and paths outside it are refused. Existing files are not replaced unless overwrite is true.",
+          ),
+        overwrite: z
+          .boolean()
+          .optional()
+          .describe("Set true to replace an existing file at save_path. Default false."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     async (args) => {
       const key = requireKey();
       if (!key) return fail(NO_KEY_MESSAGE);
-      const { save_path, ...speech } = args;
+      const { save_path, overwrite, ...speech } = args;
       const { body, error } = normaliseSpeech(speech);
       if (error || !body) return fail(error ?? "Invalid input.");
       try {
@@ -174,9 +184,9 @@ export function createServer(opts: ServerOptions): McpServer {
           if (opts.mode === "http") {
             out.save_note = "save_path was ignored because saving to disk is only available in local stdio mode.";
           } else if (typeof result.audio_url === "string") {
-            const bytes = await downloadToFile(result.audio_url, save_path);
-            out.saved_to = save_path;
-            out.saved_bytes = bytes;
+            const saved = await downloadToFile(result.audio_url, save_path, overwrite === true);
+            out.saved_to = saved.path;
+            out.saved_bytes = saved.bytes;
           }
         }
         return ok(out, out);
@@ -261,8 +271,9 @@ export function createServer(opts: ServerOptions): McpServer {
       if (!key) return fail(NO_KEY_MESSAGE);
       try {
         const u = await apiRequest<{ days: { date: string; characters: number }[] }>(key, "/v1/account/usage");
-        const total = (u.days ?? []).reduce((sum, d) => sum + (d.characters ?? 0), 0);
-        const out = { total_characters_30_days: total, days: u.days };
+        const days = Array.isArray(u?.days) ? u.days : [];
+        const total = days.reduce((sum, d) => sum + (d.characters ?? 0), 0);
+        const out = { total_characters_30_days: total, days };
         return ok(out, out);
       } catch (err) {
         return fail(errorMessage(err));
@@ -277,7 +288,7 @@ export function createServer(opts: ServerOptions): McpServer {
       description:
         "List the caller's SayIt API speech requests from the last 24 hours, 10 per page, with voice, characters and audio links.",
       inputSchema: {
-        page: z.number().int().min(1).optional().describe("Page number, starting at 1."),
+        page: z.number().int().min(1).max(10_000).optional().describe("Page number, starting at 1."),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

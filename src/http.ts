@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { IncomingMessage } from "node:http";
 import express, { type Request, type Response } from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { VERSION } from "./api.js";
+import { VERSION, redactSecrets } from "./api.js";
 import { createServer } from "./server.js";
 
 // HTTP mode never uses a key from the server environment. Each request must
@@ -59,7 +59,7 @@ export function createHttpApp() {
       await server.connect(transport);
       await requestKey.run(key, () => transport.handleRequest(req, res, req.body));
     } catch (err) {
-      console.error("MCP request failed:", err instanceof Error ? err.message : err);
+      console.error("MCP request failed:", redactSecrets(err instanceof Error ? err.message : String(err)));
       if (!res.headersSent) {
         res.status(500).json({ jsonrpc: "2.0", error: { code: -32603, message: "Internal server error" }, id: null });
       }

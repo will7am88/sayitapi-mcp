@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { VERSION } from "./api.js";
+import { VERSION, redactSecrets } from "./api.js";
 import { createServer } from "./server.js";
 
 const HELP = `sayitapi-mcp ${VERSION}
@@ -15,7 +15,9 @@ Usage:
 
 Environment:
   SAYITAPI_API_KEY   Your SayIt API key. Used in stdio mode only.
-  SAYITAPI_BASE_URL  Override the API base URL (default https://api.sayitapi.com)
+  SAYITAPI_BASE_URL  Override the API base URL (default https://api.sayitapi.com).
+                     Must be an https:// URL on sayitapi.com or a subdomain.
+  SAYIT_OUTPUT_DIR   Folder that save_path is limited to (default ./sayit-output)
 `;
 
 async function main() {
@@ -44,6 +46,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("sayitapi-mcp failed to start:", err instanceof Error ? err.message : err);
+  console.error("sayitapi-mcp failed to start:", redactSecrets(err instanceof Error ? err.message : String(err)));
   process.exit(1);
 });
