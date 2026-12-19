@@ -1,38 +1,33 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.will7am88/sayitapi-mcp",
-  "description": "Text to speech MCP server for SayIt API. List 28 voices, generate MP3 or WAV speech, check your balance.",
-  "version": "0.1.0",
+  "name": "com.sayitapi/sayitapi-mcp",
+  "description": "Text to speech MCP server for SayIt API. List 28 voices, generate MP3 or WAV speech, check balance.",
+  "repository": {
+    "url": "https://github.com/will7am88/sayitapi-mcp",
+    "source": "github"
+  },
+  "version": "0.1.1",
   "websiteUrl": "https://sayitapi.com",
-  "packages": [
-    {
-      "registryType": "npm",
-      "identifier": "sayitapi-mcp",
-      "version": "0.1.0",
-      "transport": {
-        "type": "stdio"
-      },
-      "environmentVariables": [
-        {
-          "name": "SAYITAPI_API_KEY",
-          "description": "Your SayIt API key (starts with sk_live_). Get one free at https://sayitapi.com/signup",
-          "isRequired": false,
-          "isSecret": true
-        }
-      ]
-    }
-  ],
   "remotes": [
     {
       "type": "streamable-http",
       "url": "https://sayitapi.com/mcp",
       "headers": [
         {
-          "name": "Authorization",
           "description": "Bearer <your SayIt API key>, for example: Bearer sk_live_your_key_here. Get a free key at https://sayitapi.com/signup",
-          "isRequired": false,
-          "isSecret": true
+          "isSecret": true,
+          "name": "Authorization"
         }
+      ]
+    }
+  ],
+  "title": "SayIt API",
+  "icons": [
+    {
+      "src": "https://sayitapi.com/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
       ]
     }
   ]
